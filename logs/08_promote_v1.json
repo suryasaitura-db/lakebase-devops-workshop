@@ -1,0 +1,13 @@
+{
+  "app": "lbdw-action-tracker",
+  "url": "https://lbdw-action-tracker-1602460480284688.aws.databricksapps.com",
+  "branch": "production",
+  "ok": true,
+  "problems": [],
+  "capabilities": {
+    "risk_board": false
+  },
+  "git_sha": "5a6fc46",
+  "migrations": [],
+  "rollback_branch": null
+}

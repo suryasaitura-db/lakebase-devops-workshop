@@ -30,7 +30,7 @@ ctx=(--ctx "github.event.pull_request.number=$n" --ctx "github.event.pull_reques
 job() {  # job <workflow> <job> [event_name]
   echo; echo "================ $1 :: $2 ================"
   python tools/run_workflow_locally.py ".github/workflows/$1" "$2" "${ctx[@]}" \
-    --ctx "github.event_name=${3:-pull_request}" --drop-empty-env
+    --ctx "github.event_name=${3:-pull_request}" --drop-empty-env --skip "Install"   # deps: .venv
 }
 
 case "$event" in
