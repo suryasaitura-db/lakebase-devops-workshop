@@ -22,7 +22,7 @@ resources:
           - name: GIT_SHA
             value: ${bundle.git.commit}
           - name: GIT_REF
-            value: ${bundle.git.branch}
+            value: ${var.git_ref}
           - name: GIT_REPO_URL
             value: ${var.git_repo_url}
       resources:

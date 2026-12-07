@@ -42,6 +42,9 @@ variables:
   git_repo_url:
     description: Repository URL for commit links in the app ("none" to omit)
     default: none
+  git_ref:
+    description: Git ref being deployed (devloop passes it; CI checkouts are detached, so ${bundle.git.branch} can be empty)
+    default: none
 
 sync:
   exclude:
