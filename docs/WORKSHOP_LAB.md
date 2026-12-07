@@ -19,7 +19,7 @@ replaces the Kubernetes preview namespace, and the app's service principal repla
 | Loop | Who | Where the database is | What runs |
 | :-- | :-- | :-- | :-- |
 | **Inner loop** | developer or agent | paired branch `feat-<slug>`, forked from production | red → green → refactor on real data; migrations rehearsed as you write them |
-| **Outer loop** | the pull request | CI branch `pr-<n>`, forked fresh on every push | lint, unit tests, migrations, schema diff, **preview app bound to `pr-<n>`**, smoke + live tests |
+| **Outer loop** | the pull request | CI branch `pr-<n>`, forked fresh on every push | lint, unit tests, migrations, schema diff, **a preview app bound to pr-<n>**, smoke + live tests |
 | **Release** | merge to main | `production` (protected) | rollback-point branch, replay the same migrations, `bundle deploy -t prod`, smoke, release log |
 
 **What maps to what** (the mainstay stack from Appendix A, Databricks-native):
