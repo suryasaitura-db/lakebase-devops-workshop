@@ -187,6 +187,9 @@ def branch():
             "parent": stamp.get("parent"), "forked_at": stamp.get("forked_at"), "create_time": None,
             "expire_time": stamp.get("expire_time"), "is_protected": None, "is_default": lakebase.branch == "production",
             "state": None, "lookup": "stamp" if stamp else "unavailable"}
+        if not b.get("parent"):  # the root branch: everything was applied here, nothing is "new on this branch"
+            for m in rep["migrations"]:
+                m["on_this_branch"] = False
         prov = {k: stamp.get(k) for k in ("git_sha", "git_ref", "pr_number", "deployed_by", "deployed_at", "preview_url")}
         return {"branch": b, "provenance": prov if stamp else None, **rep}
 

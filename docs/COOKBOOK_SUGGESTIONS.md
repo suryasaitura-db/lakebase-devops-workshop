@@ -66,7 +66,7 @@ whose app tier is Databricks Apps, every pattern has a bundle-native form. Sugge
   resolve the host from the endpoint at connect time, or be redeployed after the re-fork.
 - **A brand-new app's first deployment infers its start command from the files.** The bundle's inline command applies
   from the next deployment. An `app/__init__.py` made the first deploy run `python __init__.py`.
-- **Databricks Python job tasks report `sys.exit(0)` as a failure.** Exit only on errors.
+- **Databricks Python job tasks report sys.exit(0) as a failure.** Exit only on errors.
 - **A CI identity that takes over production deploys needs the same bundle state.** Use a shared `root_path` or
   `bundle deployment bind`, or the first CI deploy tries to create a second app.
 - **Lint gates must fail on a typo.** A mis-split file list linted nothing and reported "0 findings"; the runner now
