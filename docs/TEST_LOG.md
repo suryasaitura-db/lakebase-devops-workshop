@@ -33,6 +33,7 @@ same workflow files locally.
 | 19 | Production v2 | **PASS**: `risk_board: true`, schema V005, only `production` + the 24 h rollback branch left | screenshots `docs/img/prod-v2-*` |
 | 20 | Break it (container vs branch) | **PASS**: container applied the unique index in 0 ms; the production branch failed with the real duplicate; the first fix failed again (triplicates); the second fix passed | `labs/break-it/run.sh` |
 | 21 | Offline suites | **PASS**: pytest 51, vitest 50 | |
+| 22 | Code-only PR #3 (fix F9): preview → merge → release → cleanup | **PASS**: PR 261 s (new preview app, first start), comment "no schema changes"; release 79 s, nothing replayed | release log row 4 |
 
 ## Found and fixed
 
@@ -45,13 +46,14 @@ same workflow files locally.
 | F5 | Release ran from the feature branch | a tracked log file blocked `git checkout main`, and the chained command ran the release anyway | `ci_local.sh merge` refuses unless HEAD is `main`; `logs/` untracked | script guard |
 | F6 | Cleanup job failed: JSON "Extra data" | `${VAR:-{...}}` in bash closes at the first `}` | build the default separately | |
 | F7 | `migrate.py lint` reported "0 findings" for a mistyped path | unknown paths were silently ignored | reject paths that are not migrations | unit test |
+| F9 | Production's Data Branch badged all five migrations "new on this branch" | on the root branch every migration was applied there | no badges on a branch without a parent | shipped as PR #3 |
 | F8 | A stale host would follow a re-fork | `PGHOST` is injected at deploy time; a re-forked branch has a new host | the app resolves the host from the endpoint and drops pool + host on an outage | `app/db.py` (deployed; the re-fork case itself was not tested separately, since every push also redeploys) |
 
 ## Resources this session created (fe-vm-hls-amer)
 
 - Lakebase project `lbdw-action-tracker`: `production` (protected) and `pre-release-47b6559` (expires
-  2026-12-08 09:43Z). The preview and feature branches (`pr-1`, `pr-2`, `feat-risk-board`, `lab-break-it`) were
+  2026-12-08 09:43Z). The preview and feature branches (`pr-1`, `pr-2`, `pr-3`, `feat-risk-board`, `lab-break-it`) were
   created and deleted again.
-- App `lbdw-action-tracker` (CAN_USE for `users`) and job `lbdw-migrate-production`. Preview apps `lbdw-pr-1` and
-  `lbdw-pr-2` were created and destroyed again.
+- App `lbdw-action-tracker` (CAN_USE for `users`) and job `lbdw-migrate-production`. Preview apps `lbdw-pr-1`, `lbdw-pr-2` and
+  `lbdw-pr-3` were created and destroyed again.
 - Bundle state under `/Workspace/Users/<me>/.bundle/lakebase-devops-workshop/`.

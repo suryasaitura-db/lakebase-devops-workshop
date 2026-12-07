@@ -194,7 +194,10 @@ merge that reached production.
 
 ![Production after the merge: the Risk tab is live](img/prod-v2-risk.png)
 
-![Production Data Branch: schema V005 and the release log](img/prod-v2-data-branch.png)
+![Production Data Branch → Releases: every merge that reached production, with its rollback branch](img/prod-v2-releases.png)
+
+A code-only pull request goes through the same loop. PR #3 fixed a label on this page: its PR comment
+said *no schema changes*, and the release replayed nothing and took 79 s.
 
 ```bash
 .venv/bin/python scripts/devloop.py status
