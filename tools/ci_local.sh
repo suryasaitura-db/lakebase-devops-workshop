@@ -6,7 +6,8 @@
 # steps locally with the same env, `if:` conditions and $GITHUB_* files, in `needs:` order.
 #
 #   DATABRICKS_CONFIG_PROFILE=DEFAULT tools/ci_local.sh pr 12      # lint -> unit -> preview  (a push to PR #12)
-#   DATABRICKS_CONFIG_PROFILE=DEFAULT tools/ci_local.sh merge 12   # release -> cleanup      (PR #12 merged)
+#   DATABRICKS_CONFIG_PROFILE=DEFAULT FEATURE_REF=feature/x tools/ci_local.sh merge 12
+#                                                                 # release -> cleanup (on main, after merging PR #12)
 #   DATABRICKS_CONFIG_PROFILE=DEFAULT tools/ci_local.sh close 12   # cleanup on close
 #   DATABRICKS_CONFIG_PROFILE=DEFAULT tools/ci_local.sh sweep      # the scheduled sweep
 #
@@ -35,9 +36,15 @@ job() {  # job <workflow> <job> [event_name]
 
 case "$event" in
   pr)    job pr.yml lint && job pr.yml unit && job pr.yml preview ;;
-  merge) export GH_STUB_PR_LIST="${GH_STUB_PR_LIST:-{\"number\": $n, \"headRefName\": \"$head_ref\"}}"
+  merge) # merge.yml runs on a push to main; refuse to release anything else (a failed
+         # `git checkout main` must not turn into a release of the feature branch)
+         [[ "$head_ref" == main ]] || { echo "merge: HEAD is '$head_ref', not main - merge the PR first" >&2; exit 3; }
+         if [[ -z "${GH_STUB_PR_LIST:-}" ]]; then
+           feat=$(git log -1 --format=%s | sed -n 's/.*from [^/]*\/\(.*\)$/\1/p')   # "Merge ... from owner/feature/x"
+           export GH_STUB_PR_LIST="{\"number\": $n, \"headRefName\": \"${FEATURE_REF:-${feat:-feature/unknown}}\"}"
+         fi
          job merge.yml release push && job merge.yml cleanup push ;;
   close) job cleanup.yml cleanup pull_request ;;
-  sweep) export GH_STUB_PR_LIST="${GH_STUB_PR_LIST:-}"; job cleanup.yml cleanup schedule ;;
+  sweep) export GH_STUB_PR_LIST="${GH_STUB_PR_LIST:-}"; job cleanup.yml cleanup schedule ;;   # keep = open PRs
   *)     echo "unknown event $event" >&2; exit 2 ;;
 esac
