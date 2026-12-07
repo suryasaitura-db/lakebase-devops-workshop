@@ -1,0 +1,11 @@
+.venv/
+.tools/
+.databricks/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+frontend/node_modules/
+logs/*.log
+.pytest_cache/

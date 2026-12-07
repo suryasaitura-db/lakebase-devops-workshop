@@ -1,0 +1,34 @@
+# The Action Tracker app. Identical in every target; only the variables change, so a preview is
+# the exact artifact that will reach production, bound to a different database branch.
+resources:
+  apps:
+    tracker:
+      name: ${var.app_name}
+      description: "Meeting action tracker on Lakebase (${var.app_environment}, branch ${var.lakebase_branch})"
+      source_code_path: ../app
+      config:
+        command: ["python", "app.py"]
+        env:
+          - name: APP_ENVIRONMENT
+            value: ${var.app_environment}
+          - name: PREVIEW_ID
+            value: ${var.preview_id}
+          - name: LAKEBASE_PROJECT
+            value: ${var.lakebase_project}
+          - name: LAKEBASE_BRANCH
+            value: ${var.lakebase_branch}
+          - name: LAKEBASE_ENDPOINT
+            value: projects/${var.lakebase_project}/branches/${var.lakebase_branch}/endpoints/${var.lakebase_endpoint}
+          - name: GIT_SHA
+            value: ${bundle.git.commit}
+          - name: GIT_REF
+            value: ${bundle.git.branch}
+          - name: GIT_REPO_URL
+            value: ${var.git_repo_url}
+      resources:
+        - name: lakebase
+          description: The Lakebase branch this deployment is bound to
+          postgres:
+            branch: projects/${var.lakebase_project}/branches/${var.lakebase_branch}
+            database: projects/${var.lakebase_project}/branches/${var.lakebase_branch}/databases/${var.lakebase_database_id}
+            permission: CAN_CONNECT_AND_CREATE

@@ -1,0 +1,90 @@
+# Lakebase DevOps Workshop: the Action Tracker app + its Lakebase database as one bundle.
+#
+# The IaC split the workshop teaches, expressed in a bundle:
+#   * long-lived, declarative:  the Lakebase project (prod target) and the production app
+#   * ephemeral, imperative:    per-PR / per-feature branches are created by scripts/devloop.py
+#                               (CLI/SDK) and the SAME app definition is deployed against them as a
+#                               preview through the `preview` target and a few variables.
+# Schema changes are neither: they are versioned SQL in db/migrations, rehearsed on a branch and
+# replayed on production by db/migrate.py (locally, in CI, or as the `migrate` job below).
+#
+#   databricks bundle deploy -t prod                        # project + production app
+#   python scripts/devloop.py preview-up --id pr-12         # branch + migrate + preview app
+#   python scripts/devloop.py promote                       # replay migrations + redeploy prod
+bundle:
+  name: lakebase-devops-workshop
+
+include:
+  - resources/*.yml
+
+variables:
+  lakebase_project:
+    description: Lakebase project id (one project per app)
+    default: lbdw-action-tracker
+  lakebase_branch:
+    description: Branch id the app is bound to (production, or a preview branch such as pr-12)
+    default: production
+  lakebase_endpoint:
+    description: Read-write endpoint id on that branch (devloop resolves it for preview branches)
+    default: primary
+  lakebase_database_id:
+    description: Database resource id on the branch
+    default: databricks-postgres
+  app_name:
+    description: App name (workspace-global, max 30 chars)
+    default: lbdw-action-tracker
+  app_environment:
+    description: production | preview
+    default: production
+  preview_id:
+    description: Preview id (pr-<n> or feat-<slug>), "none" for production
+    default: none
+  git_repo_url:
+    description: Repository URL for commit links in the app ("none" to omit)
+    default: none
+
+sync:
+  exclude:
+    - frontend/**
+    - .venv/**
+    - .tools/**
+    - logs/**
+    - docs/**
+    - tests/**
+    - "**/__pycache__/**"
+
+targets:
+  prod:
+    default: true
+    mode: production
+    workspace:
+      host: https://fe-vm-hls-amer.cloud.databricks.com
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/prod
+    resources:
+      postgres_projects:
+        tracker_db:
+          project_id: ${var.lakebase_project}
+          display_name: Action Tracker (Lakebase DevOps Workshop)
+          pg_version: 17
+          history_retention_duration: 604800s          # 7-day point-in-time window
+          default_endpoint_settings:                   # inherited by every branch created later
+            autoscaling_limit_min_cu: 0.5
+            autoscaling_limit_max_cu: 2
+            suspend_timeout_duration: 300s             # previews and CI branches sleep after 5 min
+          lifecycle:
+            prevent_destroy: true                      # holds production data
+      apps:
+        tracker:
+          permissions:
+            - group_name: users
+              level: CAN_USE
+
+  # One state folder per preview id, so previews deploy and destroy independently.
+  # devloop.py passes: --var preview_id=<id> lakebase_branch=<id> lakebase_endpoint=<ep>
+  #                    app_name=lbdw-<id> app_environment=preview
+  preview:
+    workspace:
+      host: https://fe-vm-hls-amer.cloud.databricks.com
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/preview-${var.preview_id}
+    variables:
+      app_environment: preview
