@@ -228,7 +228,7 @@ def links():
     if host and name:
         items.append({"group": "App", "label": f"This app ({name})", "url": f"{host}/apps/{name}"})
     repo, sha = env("GIT_REPO_URL"), env("GIT_SHA")
-    if repo and sha:
+    if repo.startswith("http") and sha:
         items.append({"group": "Delivery", "label": f"Commit {sha[:7]}", "url": f"{repo.rstrip('/')}/commit/{sha}"})
     return {"items": items, "note": "Links open in a new tab and use your own permissions."}
 

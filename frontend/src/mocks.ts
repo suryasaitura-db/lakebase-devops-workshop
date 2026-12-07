@@ -182,8 +182,11 @@ function buildStore(): Store {
     ["blocked", 0.1],
     ["done", 0.3],
   ];
+  // Uneven, realistic spread: 9, 7, 8, 5, 6, 4, 7, 5, 4, 5 actions per meeting (newest first) = 60.
+  const perMeeting = [9, 7, 8, 5, 6, 4, 7, 5, 4, 5];
+  const meetingOf = perMeeting.flatMap((n, mi) => Array.from({ length: n }, () => mi));
   const actions: ActionItem[] = ACTION_TITLES.map((title, i) => {
-    const meeting = meetings[i % meetings.length];
+    const meeting = meetings[meetingOf[i] ?? i % meetings.length];
     const age = meetings.indexOf(meeting) / meetings.length; // 0 = newest
     const r = rnd() * (1 - age * 0.35) + age * 0.35;
     let acc = 0;

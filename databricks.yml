@@ -73,6 +73,43 @@ targets:
             suspend_timeout_duration: 300s             # previews and CI branches sleep after 5 min
           lifecycle:
             prevent_destroy: true                      # holds production data
+      postgres_branches:
+        production:                                    # adopt the auto-created branch and protect it
+          parent: ${resources.postgres_projects.tracker_db.name}
+          branch_id: production
+          replace_existing: true
+          no_expiry: true
+          is_protected: true
+          lifecycle:
+            prevent_destroy: true
+      jobs:
+        migrate:                                       # the gated CD step, run inside the workspace
+          name: lbdw-migrate-production
+          description: Replay db/migrations on the production branch (bundle run migrate -t prod)
+          max_concurrent_runs: 1
+          tasks:
+            - task_key: migrate
+              environment_key: default
+              spark_python_task:
+                python_file: ./db/migrate.py
+                parameters:
+                  - --project
+                  - ${var.lakebase_project}
+                  - --branch
+                  - production
+                  - --dir
+                  - ${workspace.file_path}/db/migrations
+                  - --bootstrap
+                  - ${workspace.file_path}/db/bootstrap.sql
+                  - --json
+                  - apply
+          environments:
+            - environment_key: default
+              spec:
+                environment_version: "4"
+                dependencies:
+                  - databricks-sdk==0.172.0
+                  - psycopg[binary]==3.3.9
       apps:
         tracker:
           permissions:

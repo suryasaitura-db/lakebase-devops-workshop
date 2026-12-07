@@ -37,7 +37,10 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+try:
+    HERE = Path(__file__).resolve().parent
+except NameError:  # some job runtimes execute the file without __file__; pass --dir/--bootstrap there
+    HERE = Path.cwd()
 DEFAULT_DIR = HERE / "migrations"
 BOOTSTRAP = HERE / "bootstrap.sql"
 FILE_RE = re.compile(r"^(V\d{3,})__([a-z0-9_]+)\.sql$")
@@ -202,8 +205,8 @@ def applied(conn) -> dict[str, dict]:
                    "applied_on": r[4], "execution_ms": r[5]} for r in rows}
 
 
-def run_bootstrap(conn) -> None:
-    for stmt in split_statements(BOOTSTRAP.read_text()):
+def run_bootstrap(conn, path: Path = BOOTSTRAP) -> None:
+    for stmt in split_statements(path.read_text()):
         conn.execute(stmt)
 
 
@@ -215,6 +218,7 @@ def apply(conn, m: Migration, branch_label: str | None) -> int:
         with conn.transaction():
             conn.execute("SET LOCAL ROLE tracker_owner")
             conn.execute("SET LOCAL lock_timeout = '10s'")
+            conn.execute("SET LOCAL statement_timeout = '15min'")
             conn.execute(m.sql)
             ms = int((time.monotonic() - t0) * 1000)
             conn.execute(ledger, (m.version, m.description, m.checksum, branch_label, ms))
@@ -236,6 +240,7 @@ def main(argv=None) -> int:
     ap.add_argument("--branch", help="branch id; with --project the runner connects itself")
     ap.add_argument("--database", default="databricks_postgres")
     ap.add_argument("--dir", type=Path, default=DEFAULT_DIR)
+    ap.add_argument("--bootstrap", type=Path, default=BOOTSTRAP, help="roles/schema/ledger SQL run first")
     ap.add_argument("--json", action="store_true", help="machine-readable summary on stdout")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("apply")
@@ -260,7 +265,7 @@ def main(argv=None) -> int:
     with connect(args) as conn:
         log(f"connected as {conn.execute('SELECT session_user').fetchone()[0]} "
             f"to {conn.info.host} ({branch_label or 'branch not given'})")
-        run_bootstrap(conn)
+        run_bootstrap(conn, args.bootstrap)
         conn.execute("SELECT pg_advisory_lock(%s)", (LOCK_KEY,))
         try:
             done = applied(conn)
@@ -305,4 +310,7 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Exit only on failure: a Databricks Python task reports even SystemExit(0) as a failed run.
+    rc = main()
+    if rc:
+        sys.exit(rc)

@@ -1,0 +1,37 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git checkout:*)",
+      "Bash(git switch:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git merge:*)",
+      "Bash(.venv/bin/python scripts/devloop.py status:*)",
+      "Bash(.venv/bin/python scripts/devloop.py branch-up:*)",
+      "Bash(.venv/bin/python scripts/devloop.py diff:*)",
+      "Bash(.venv/bin/python scripts/devloop.py preview-up:*)",
+      "Bash(.venv/bin/python scripts/devloop.py preview-down:*)",
+      "Bash(.venv/bin/python scripts/devloop.py smoke:*)",
+      "Bash(.venv/bin/python db/migrate.py:*)",
+      "Bash(.venv/bin/python -m pytest:*)",
+      "Bash(.venv/bin/squawk:*)",
+      "Bash(npm --prefix frontend test:*)",
+      "Bash(npm --prefix frontend run build:*)",
+      "Bash(tools/ci_local.sh pr:*)"
+    ],
+    "deny": [
+      "Bash(*delete-project*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{"type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_production.py\""}]
+      }
+    ]
+  }
+}

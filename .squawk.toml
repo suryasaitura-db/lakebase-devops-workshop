@@ -1,0 +1,6 @@
+# Squawk (Postgres migration linter) settings for the CI lint gate (workshop Template E).
+# Excluded because db/migrate.py already provides them: every file runs in one transaction
+# (so a failed file leaves nothing to re-run) with SET LOCAL lock_timeout / statement_timeout.
+pg_version = "17"
+assume_in_transaction = true
+excluded_rules = ["prefer-robust-stmts", "require-lock-timeout", "require-statement-timeout"]

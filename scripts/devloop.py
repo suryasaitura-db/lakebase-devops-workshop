@@ -104,10 +104,22 @@ def wsclient():
     return WorkspaceClient()
 
 
+_PARAMS: dict[str, tuple[float, dict]] = {}
+
+
 def connect(branch: str):
+    """Connection to a branch as the caller. Endpoint host + 1-hour credential are cached for 30 min
+    per branch (a recreated branch gets a new host, so callers invalidate with forget())."""
     import psycopg
-    return psycopg.connect(**migrate.sdk_params(PROJECT, branch, "databricks_postgres"), autocommit=True,
-                           connect_timeout=30, application_name="devloop")
+    at, params = _PARAMS.get(branch, (0.0, None))
+    if params is None or time.monotonic() - at > 1800:
+        params = migrate.sdk_params(PROJECT, branch, "databricks_postgres")
+        _PARAMS[branch] = (time.monotonic(), params)
+    return psycopg.connect(**params, autocommit=True, connect_timeout=30, application_name="devloop")
+
+
+def forget(branch: str) -> None:
+    _PARAMS.pop(branch, None)
 
 
 def rw_endpoint_id(w, branch: str) -> str:
@@ -161,8 +173,19 @@ def grant_app(w, branch: str, app_name: str, timeout_s: int = 180) -> str:
     (dbrx-apps-<client id>); wait for it, then grant the read/write group role."""
     sp = w.apps.get(app_name).service_principal_client_id
     deadline = time.monotonic() + timeout_s
+    created = False
     with connect(branch) as c:
         while not c.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (sp,)).fetchone():
+            if not created and time.monotonic() > deadline - timeout_s + 10:
+                # Not (yet) created by the app binding -- e.g. the branch was re-forked under a
+                # running app. Register the service principal as an OAuth identity role ourselves.
+                from databricks.sdk.service.postgres import Role, RoleRoleSpec, RoleIdentityType, RoleAuthMethod
+                log(f"role {sp} missing on {branch}; registering it (LAKEBASE_OAUTH_V1)")
+                w.postgres.create_role(parent=f"projects/{PROJECT}/branches/{branch}", role_id=f"dbrx-apps-{sp}",
+                                       role=Role(spec=RoleRoleSpec(postgres_role=sp,
+                                                                   identity_type=RoleIdentityType.SERVICE_PRINCIPAL,
+                                                                   auth_method=RoleAuthMethod.LAKEBASE_OAUTH_V1)))
+                created = True
             if time.monotonic() > deadline:
                 raise SystemExit(f"role for app {app_name} ({sp}) never appeared on {branch}")
             time.sleep(5)
@@ -335,6 +358,7 @@ def cmd_preview_up(a):
             raise SystemExit(f"{len(findings)} lint finding(s); fix them or pass --allow-lint")
     with step(f"fork {pid} from {a.parent} (copy-on-write, ttl {a.ttl})"):
         b = lb.create(pid, a.parent, parse_ttl(a.ttl), None, False, a.recreate, 900)
+        forget(pid)
     with step(f"apply migrations on {pid}"):
         if migrate.main(["--project", PROJECT, "--branch", pid, "apply"]):
             raise SystemExit(f"migrations failed on {pid}: the change dies on the branch, {a.parent} is untouched")

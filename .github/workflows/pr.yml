@@ -1,0 +1,114 @@
+# pr.yml - every pull request gets its own Lakebase branch AND its own preview Databricks App.
+#
+#   lint     Squawk + the built-in rules on the migrations this PR changes (seconds, no cloud)
+#   unit     offline tests (no secrets; also runs for fork PRs)
+#   preview  fork pr-<n> from production -> apply migrations -> schema diff -> bundle deploy the
+#            preview app bound to pr-<n> -> grant -> start -> smoke -> live tests -> PR comment
+#
+# The same file runs three ways (docs/CI_MODES.md):
+#   A. strict / no hosted runners: tools/run_workflow_locally.py replays these steps on a laptop
+#   B. agent-driven:               the agent runs the same scripts/devloop.py commands itself
+#   C. fully automated:            GitHub-hosted (or self-hosted) runners, OIDC or M2M auth
+#
+# Repository settings (Mode C):
+#   vars.DATABRICKS_HOST         https://<workspace>.cloud.databricks.com
+#   vars.DATABRICKS_CLIENT_ID    the CI service principal's application id
+#   vars.DATABRICKS_AUTH_TYPE    github-oidc (recommended; needs a federation policy) or oauth-m2m
+#   secrets.DATABRICKS_CLIENT_SECRET   only for oauth-m2m
+#   vars.LAKEBASE_PROJECT        optional, default lbdw-action-tracker
+#   vars.RUNNER_LABEL            optional, e.g. self-hosted; default ubuntu-latest
+name: pr
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write          # PR comment
+  id-token: write               # GitHub OIDC -> Databricks (DATABRICKS_AUTH_TYPE=github-oidc)
+
+concurrency:                    # one preview build per PR; a newer push cancels the older run
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash                 # bash -eo pipefail
+
+env:
+  DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+  DATABRICKS_AUTH_TYPE: ${{ vars.DATABRICKS_AUTH_TYPE }}
+  DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+  DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+  LAKEBASE_PROJECT: ${{ vars.LAKEBASE_PROJECT || 'lbdw-action-tracker' }}
+  PREVIEW_ID: pr-${{ github.event.pull_request.number }}
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+  GIT_REF: ${{ github.head_ref }}
+  GIT_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  lint:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install linters
+        run: pip install -q squawk-cli==2.74.0
+      - name: Lint the migrations this PR adds or changes
+        run: |
+          FILES=$(git diff --diff-filter=d --name-only "${LINT_BASE:-origin/${GITHUB_BASE_REF:-main}}...HEAD" -- 'db/migrations/*.sql' | tr '\n' ' ')
+          if [ -z "$FILES" ]; then echo "no migration changes"; exit 0; fi
+          echo "linting: $FILES"
+          python db/migrate.py lint $FILES
+          squawk --config .squawk.toml $FILES
+
+  unit:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -q -r requirements-dev.txt
+      - name: Offline tests (no database, no secrets)
+        run: pytest -q tests/unit
+
+  preview:
+    needs: [lint, unit]
+    # GitHub withholds secrets and OIDC tokens from fork PRs; those stop at lint + unit.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: databricks/setup-cli@v1.30.0
+      - name: Install dependencies
+        run: pip install -q -r requirements-dev.txt
+      - name: Who am I (fails fast on broken auth)
+        run: databricks current-user me -o json | python -c "import json,sys; d=json.load(sys.stdin); print(d['userName'])"
+      - name: Fork pr-N, migrate, diff, deploy the preview app, smoke test
+        id: preview
+        run: |
+          python scripts/devloop.py --summary "$GITHUB_STEP_SUMMARY" preview-up \
+            --id "$PREVIEW_ID" --pr "$PR_NUMBER" --recreate --comment "$RUNNER_TEMP/comment.md" \
+            > "$RUNNER_TEMP/preview.json"
+      - name: Live tests against the PR's own branch
+        run: TEST_BRANCH="$PREVIEW_ID" pytest -q -m live tests/live
+      - name: Post the preview URL and schema diff on the PR
+        if: always() && steps.preview.outcome != 'skipped'
+        run: |
+          [ -s "$RUNNER_TEMP/comment.md" ] || echo "### Preview $PREVIEW_ID failed - see the run log" > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$PR_NUMBER" --body-file "$RUNNER_TEMP/comment.md" --edit-last --create-if-none

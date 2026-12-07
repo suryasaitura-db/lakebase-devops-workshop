@@ -1,0 +1,53 @@
+# cleanup.yml - remove a closed PR's preview, and sweep anything a missed event left behind.
+#
+# The branch TTL (4 h for previews) is only the backstop. Deleting on close frees the preview
+# app and the branch compute right away; each active branch compute counts toward the project's
+# concurrent-compute limit. The sweep catches branches whose close event was missed.
+name: cleanup
+
+on:
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  id-token: write
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+  DATABRICKS_AUTH_TYPE: ${{ vars.DATABRICKS_AUTH_TYPE }}
+  DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+  DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+  LAKEBASE_PROJECT: ${{ vars.LAKEBASE_PROJECT || 'lbdw-action-tracker' }}
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  cleanup:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: databricks/setup-cli@v1.30.0
+      - name: Install dependencies
+        run: pip install -q -r requirements-dev.txt
+      - name: Remove this PR's preview app and branch
+        if: github.event_name == 'pull_request'
+        run: python scripts/devloop.py preview-down --id "pr-${{ github.event.pull_request.number }}"
+      - name: Sweep orphaned pr-* branches older than 6 hours (keeps open PRs)
+        if: github.event_name != 'pull_request'
+        run: |
+          KEEP=$(gh pr list --state open --limit 500 --json number --jq 'map("pr-\(.number)") | join(",")')
+          python scripts/devloop.py sweep --prefix pr- --older-than-hours 6 --keep "$KEEP"

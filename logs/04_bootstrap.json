@@ -1,0 +1,14 @@
+[seed] 48 meetings already present; nothing to do (use --force to add more)
+{
+  "app": "lbdw-action-tracker",
+  "url": "https://lbdw-action-tracker-1602460480284688.aws.databricksapps.com",
+  "branch": "production",
+  "ok": false,
+  "problems": [
+    "/ answered 503"
+  ],
+  "capabilities": {
+    "risk_board": false
+  },
+  "git_sha": "ca153ff"
+}

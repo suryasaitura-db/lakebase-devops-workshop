@@ -48,7 +48,7 @@ class Lakebase:
         self.branch = os.environ.get("LAKEBASE_BRANCH", "")
         self.endpoint = os.environ.get("LAKEBASE_ENDPOINT", "")
         self.database = os.environ.get("PGDATABASE", "databricks_postgres")
-        self._host = os.environ.get("PGHOST", "")
+        self._host = ""
         self._user = os.environ.get("PGUSER", "")
         self._token: str | None = None
         self._token_at = 0.0
@@ -77,7 +77,11 @@ class Lakebase:
             rw = next(e for e in eps if e.status.endpoint_type.value == "ENDPOINT_TYPE_READ_WRITE")
             self.endpoint = rw.name
         if not self._host:
-            self._host = self.w.postgres.get_endpoint(name=self.endpoint).status.hosts.host
+            try:  # the live host; PGHOST (injected at deploy) goes stale if the branch is re-forked
+                self._host = self.w.postgres.get_endpoint(name=self.endpoint).status.hosts.host
+            except Exception as exc:
+                log.info("endpoint lookup failed (%s); using PGHOST", str(exc)[:120])
+                self._host = os.environ.get("PGHOST", "")
         if not self._user:
             self._user = os.environ.get("DATABRICKS_CLIENT_ID") or self.w.current_user.me().user_name
         if not self.branch and "/branches/" in self.endpoint:
@@ -139,6 +143,14 @@ class Lakebase:
             raise
 
     def _trip(self, exc: Exception):
+        # Drop the pool and the resolved host: a branch that was deleted and re-forked under a
+        # running app keeps its name but gets a new endpoint host.
+        pool, self._pool, self._host = self._pool, None, ""
+        if pool is not None:
+            try:
+                pool.close(timeout=1)
+            except Exception:
+                pass
         self.last_error = f"{type(exc).__name__}: {str(exc).strip()[:300]}"
         self._down_until = time.time() + BREAKER_S
         log.warning("Lakebase unavailable, serving fallback for %ss: %s", BREAKER_S, self.last_error)

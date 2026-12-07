@@ -1,0 +1,76 @@
+# merge.yml - every merge to main is a release.
+#
+#   release   (GitHub environment "production": add required reviewers for an approval gate)
+#             rollback-point branch -> replay the PR-tested migrations on production ->
+#             bundle deploy -t prod -> start -> smoke -> release_log row
+#   cleanup   delete the merged PR's preview app + branch, and the feature's paired branch
+#
+# Additive migrations go first and the new code second (expand/contract), so the running
+# production app keeps working while the schema moves under it. See pr.yml for repo settings.
+name: merge
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  id-token: write
+
+concurrency:                    # releases never overlap
+  group: release-production
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+  DATABRICKS_AUTH_TYPE: ${{ vars.DATABRICKS_AUTH_TYPE }}
+  DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+  DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+  LAKEBASE_PROJECT: ${{ vars.LAKEBASE_PROJECT || 'lbdw-action-tracker' }}
+  GIT_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    environment: production
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: databricks/setup-cli@v1.30.0
+      - name: Install dependencies
+        run: pip install -q -r requirements-dev.txt
+      - name: Replay migrations on production, deploy, smoke test
+        run: python scripts/devloop.py --summary "$GITHUB_STEP_SUMMARY" promote
+
+  cleanup:
+    needs: release
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: databricks/setup-cli@v1.30.0
+      - name: Install dependencies
+        run: pip install -q -r requirements-dev.txt
+      - name: Remove the merged PR's preview and the feature's paired branch
+        run: |
+          PR=$(gh pr list --state merged --search "$GITHUB_SHA" --json number,headRefName --jq '.[0]')
+          if [ -z "$PR" ] || [ "$PR" = "null" ]; then echo "no merged PR for $GITHUB_SHA (direct push?)"; exit 0; fi
+          N=$(echo "$PR" | python -c "import json,sys; print(json.load(sys.stdin)['number'])")
+          HEAD=$(echo "$PR" | python -c "import json,sys; print(json.load(sys.stdin)['headRefName'])")
+          python scripts/devloop.py preview-down --id "pr-$N"
+          FEAT=$(python -c "import sys; sys.path.insert(0,'scripts'); import devloop; print(devloop.sanitize('feat-' + sys.argv[1].split('/')[-1]))" "$HEAD")
+          python scripts/devloop.py branch-down --name "$FEAT"

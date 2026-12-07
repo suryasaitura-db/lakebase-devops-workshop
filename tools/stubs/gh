@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Stub for the GitHub CLI when the workflows run on a laptop (Mode A) and there is no real PR.
+#   gh pr comment N --body-file F ...  -> copies F to $GH_STUB_DIR/pr-N-comment.md
+#   gh pr list ...                     -> prints $GH_STUB_PR_LIST (what --jq would have produced)
+# Set REAL_GH=1 in tools/ci_local.sh to use the real gh against a pushed repo instead.
+set -euo pipefail
+out="${GH_STUB_DIR:-/tmp}"
+echo "[gh stub] gh $*" >&2
+if [[ "$1 $2" == "pr comment" ]]; then
+  pr="$3"; shift 3
+  while [[ $# -gt 0 ]]; do
+    case "$1" in --body-file|-F) cp "$2" "$out/pr-$pr-comment.md"; shift 2;; *) shift;; esac
+  done
+  echo "wrote $out/pr-$pr-comment.md"
+elif [[ "$1 $2" == "pr list" ]]; then
+  echo "${GH_STUB_PR_LIST:-}"
+else
+  echo "[gh stub] unsupported: gh $*" >&2; exit 1
+fi

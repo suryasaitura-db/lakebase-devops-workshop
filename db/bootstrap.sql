@@ -24,6 +24,11 @@ BEGIN
   IF NOT pg_has_role(current_user, 'tracker_owner', 'SET') THEN
     EXECUTE format('GRANT tracker_owner TO %I WITH INHERIT TRUE, SET TRUE', current_user);
   END IF;
+  -- migrators may also act as the app (SET ROLE tracker_rw) to run the live tests under the
+  -- app's exact grants rather than as the owner
+  IF NOT pg_has_role(current_user, 'tracker_rw', 'SET') THEN
+    EXECUTE format('GRANT tracker_rw TO %I WITH INHERIT FALSE, SET TRUE', current_user);
+  END IF;
 END $$;
 
 CREATE SCHEMA IF NOT EXISTS tracker AUTHORIZATION tracker_owner;
