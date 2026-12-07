@@ -282,8 +282,14 @@ def git(*args: str) -> str:
     return p.stdout.strip()
 
 
+def prod_vars() -> dict:
+    """Bundle variables for the prod target. Env overrides let a shared workspace host one copy
+    per attendee (LAKEBASE_PROJECT=lbdw-ana PROD_APP_NAME=lbdw-ana PREVIEW_APP_PREFIX=lbdw-ana)."""
+    return {"lakebase_project": PROJECT, "app_name": PROD_APP, "git_repo_url": os.environ.get("GIT_REPO_URL", "none")}
+
+
 def preview_vars(pid: str, endpoint_id: str) -> dict:
-    return {"preview_id": pid, "lakebase_branch": pid, "lakebase_endpoint": endpoint_id,
+    return {"lakebase_project": PROJECT, "preview_id": pid, "lakebase_branch": pid, "lakebase_endpoint": endpoint_id,
             "app_name": f"{APP_PREFIX}-{pid}", "app_environment": "preview",
             "git_repo_url": os.environ.get("GIT_REPO_URL", "none")}
 
@@ -302,7 +308,7 @@ def write_summary(path: str | None, title: str, body: str):
 def cmd_bootstrap(a):
     w = wsclient()
     with step("bundle deploy -t prod (project + production app)"):
-        bundle("deploy", "prod", {})
+        bundle("deploy", "prod", prod_vars())
     with step("migrate production"):
         if migrate.main(["--project", PROJECT, "--branch", "production", "apply"]):
             raise SystemExit("migrations failed on production")
@@ -314,7 +320,7 @@ def cmd_bootstrap(a):
     with step("stamp production provenance"):
         stamp("production", parent=None, git_sha=git("rev-parse", "HEAD"), git_ref=git("rev-parse", "--abbrev-ref", "HEAD"))
     with step("start production app"):
-        start_app(w, "prod", {}, PROD_APP)
+        start_app(w, "prod", prod_vars(), PROD_APP)
     with step("smoke test production"):
         res = smoke(w, PROD_APP, "production")
     print(json.dumps(res, indent=2))
@@ -436,11 +442,11 @@ def cmd_promote(a):
     else:
         log("no pending migrations; code-only release")
     with step("bundle deploy -t prod"):
-        bundle("deploy", "prod", {"git_repo_url": os.environ.get("GIT_REPO_URL", "none")})
+        bundle("deploy", "prod", prod_vars())
     with step("grant the production app's service principal"):
         grant_app(w, "production", PROD_APP)
     with step("start production app"):
-        start_app(w, "prod", {"git_repo_url": os.environ.get("GIT_REPO_URL", "none")}, PROD_APP)
+        start_app(w, "prod", prod_vars(), PROD_APP)
     with connect("production") as c:
         after = snapshot(c)
         c.execute("SET ROLE tracker_owner")
@@ -478,7 +484,7 @@ def cmd_status(a):
               f"parent={(s.source_branch or '-').rsplit('/', 1)[-1]:12} expires={exp}")
     for app in w.apps.list():
         if app.name == PROD_APP or app.name.startswith(f"{APP_PREFIX}-"):
-            st = app.app_status.state.value if app.app_status and app.app_status.state else "?"
+            st = (app.compute_status.state.value if app.compute_status and app.compute_status.state else "?")
             print(f"app    {app.name:28} {st:10} {app.url}")
     return 0
 

@@ -57,8 +57,7 @@ targets:
   prod:
     default: true
     mode: production
-    workspace:
-      host: https://fe-vm-hls-amer.cloud.databricks.com
+    workspace:                                         # host comes from your CLI profile / DATABRICKS_HOST
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/prod
     resources:
       postgres_projects:
@@ -130,7 +129,6 @@ targets:
   #                    app_name=lbdw-<id> app_environment=preview
   preview:
     workspace:
-      host: https://fe-vm-hls-amer.cloud.databricks.com
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/preview-${var.preview_id}
     variables:
       app_environment: preview
