@@ -321,4 +321,12 @@ export const updateAction = (id: number, patch: ActionPatch) =>
 
 export const getBranch = () => request<BranchPayload>("GET", "/api/branch");
 export const getReleases = () => request<ReleaseList>("GET", "/api/releases");
+
+// Risk board (feature/risk-board, schema V003+). Hidden unless meta.capabilities.risk_board.
+export type Priority = "low" | "medium" | "high" | "critical";
+export interface OwnerRisk { owner: string; open: number; overdue: number; due_7d: number; blocked: number; risk_score: number }
+export interface OverdueItem extends ActionItem { due_date: string; priority: Priority; days_overdue: number }
+export interface RiskTotals { open?: number; overdue?: number; due_7d?: number; blocked?: number; owners_at_risk?: number }
+export interface RiskReport extends Sourced { available: boolean; owners: OwnerRisk[]; overdue: OverdueItem[]; totals: RiskTotals }
+export const getRisk = () => request<RiskReport>("GET", "/api/risk");
 export const getLinks = () => request<LinkList>("GET", "/api/links");

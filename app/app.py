@@ -18,12 +18,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-try:  # running as a package (tests) or as a script (Databricks Apps: python app.py)
-    from . import store, synthetic
-    from .db import StoreDown, lakebase
-except ImportError:  # pragma: no cover
-    import store, synthetic  # type: ignore
-    from db import StoreDown, lakebase  # type: ignore
+# app/ is a flat folder (Databricks Apps runs `python app.py` from it); keep it free of __init__.py,
+# because the platform infers the start command on a brand-new app's first deployment.
+import store
+import synthetic
+from db import StoreDown, lakebase
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("tracker")
@@ -198,6 +197,13 @@ def branch():
                 "provenance": None, "server": None, "schema_version": None, "migrations": [],
                 "schema_diff": None, "tables": []}
     return read(real, fake)
+
+
+@app.get("/api/risk")
+def risk(limit: int = Query(25, ge=1, le=200)):
+    """Risk board (V003+). Read-only; hides itself on branches without the schema."""
+    return read(lambda c: store.risk(c, limit),
+                lambda: {"available": False, "owners": [], "overdue": [], "totals": {}})
 
 
 @app.get("/api/releases")

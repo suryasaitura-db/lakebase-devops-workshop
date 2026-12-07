@@ -7,15 +7,15 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "app"))  # app/ is a flat folder on Databricks Apps, not a package
 for k in ("LAKEBASE_ENDPOINT", "LAKEBASE_PROJECT", "LAKEBASE_BRANCH", "PGHOST"):
     os.environ.pop(k, None)
 os.environ.setdefault("DATABRICKS_HOST", "https://example.cloud.databricks.com")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import app as appmod  # noqa: E402
-from app.db import is_outage  # noqa: E402
+import app as appmod  # noqa: E402
+from db import is_outage  # noqa: E402
 
 client = TestClient(appmod.app)
 READS = ["/api/meta", "/api/summary", "/api/meetings", "/api/actions", "/api/actions?status=open",
