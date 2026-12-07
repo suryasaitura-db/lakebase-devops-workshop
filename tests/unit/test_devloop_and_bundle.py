@@ -98,3 +98,13 @@ def test_app_folder_has_one_obvious_entry_point():
     # app/__init__.py present it ran `python __init__.py` and the deployment crashed.
     assert not (ROOT / "app" / "__init__.py").exists()
     assert (ROOT / "app" / "app.py").exists()
+
+
+def test_app_env_never_depends_on_values_that_are_empty_in_ci():
+    # PR checkouts are detached: ${bundle.git.branch} resolves to "" there, and Databricks Apps
+    # rejects an env var with an empty value ("Must specify ... value or valueFrom"). Found on the
+    # first GitHub Actions run of the preview job.
+    app = yaml.safe_load((ROOT / "resources/tracker.app.yml").read_text())["resources"]["apps"]["tracker"]
+    assert not [e for e in app["config"]["env"] if "bundle.git.branch" in str(e.get("value"))]
+    assert devloop.preview_vars("pr-9", "primary")["git_ref"]
+    assert devloop.prod_vars()["git_ref"]

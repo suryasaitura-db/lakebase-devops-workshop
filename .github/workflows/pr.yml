@@ -16,7 +16,9 @@
 #   vars.DATABRICKS_AUTH_TYPE    github-oidc (recommended; needs a federation policy) or oauth-m2m
 #   secrets.DATABRICKS_CLIENT_SECRET   only for oauth-m2m
 #   vars.LAKEBASE_PROJECT        optional, default lbdw-action-tracker
-#   vars.RUNNER_LABEL            optional, e.g. self-hosted; default ubuntu-latest
+#   vars.DATABRICKS_RUNNER_LABEL optional: where jobs that call Databricks run (e.g. a self-hosted runner
+#                                on a network the workspace IP access list allows); default ubuntu-latest.
+#                                lint and unit always run on GitHub-hosted runners.
 name: pr
 
 on:
@@ -51,7 +53,7 @@ env:
 
 jobs:
   lint:
-    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -71,7 +73,7 @@ jobs:
           squawk --config .squawk.toml $FILES
 
   unit:
-    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -87,18 +89,24 @@ jobs:
     needs: [lint, unit]
     # GitHub withholds secrets and OIDC tokens from fork PRs; those stop at lint + unit.
     if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    runs-on: ${{ vars.DATABRICKS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
+        if: runner.environment == 'github-hosted'
         with:
           python-version: "3.12"
+      - name: Python 3.12 (self-hosted runner; setup-python's macOS installer insists on /Users/runner)
+        if: runner.environment == 'self-hosted'
+        run: |
+          uv venv -q --seed --python 3.12 "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - uses: databricks/setup-cli@v1.30.0
       - name: Install dependencies
         run: pip install -q -r requirements-dev.txt
-      - name: Who am I (fails fast on broken auth)
-        run: databricks current-user me -o json | python -c "import json,sys; d=json.load(sys.stdin); print(d['userName'])"
+      - name: Preflight - can this runner reach and authenticate to the workspace?
+        run: tools/preflight.sh
       - name: Fork pr-N, migrate, diff, deploy the preview app, smoke test
         id: preview
         run: |

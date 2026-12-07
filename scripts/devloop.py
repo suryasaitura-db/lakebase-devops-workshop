@@ -285,12 +285,20 @@ def git(*args: str) -> str:
 def prod_vars() -> dict:
     """Bundle variables for the prod target. Env overrides let a shared workspace host one copy
     per attendee (LAKEBASE_PROJECT=lbdw-ana PROD_APP_NAME=lbdw-ana PREVIEW_APP_PREFIX=lbdw-ana)."""
-    return {"lakebase_project": PROJECT, "app_name": PROD_APP, "git_repo_url": os.environ.get("GIT_REPO_URL", "none")}
+    return {"lakebase_project": PROJECT, "app_name": PROD_APP, "git_repo_url": os.environ.get("GIT_REPO_URL", "none"),
+            "git_ref": git_ref()}
+
+
+def git_ref() -> str:
+    """The ref being deployed. CI checks out a detached merge ref, where `git rev-parse --abbrev-ref`
+    says HEAD and the bundle's ${bundle.git.branch} is empty -- and Apps rejects an empty env value."""
+    ref = os.environ.get("GIT_REF") or git("rev-parse", "--abbrev-ref", "HEAD")
+    return ref if ref and ref != "HEAD" else "detached"
 
 
 def preview_vars(pid: str, endpoint_id: str) -> dict:
     return {"lakebase_project": PROJECT, "preview_id": pid, "lakebase_branch": pid, "lakebase_endpoint": endpoint_id,
-            "app_name": f"{APP_PREFIX}-{pid}", "app_environment": "preview",
+            "app_name": f"{APP_PREFIX}-{pid}", "app_environment": "preview", "git_ref": git_ref(),
             "git_repo_url": os.environ.get("GIT_REPO_URL", "none")}
 
 

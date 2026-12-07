@@ -1,0 +1,30 @@
+# runner-check.yml - can our runners reach the workspace? Run it by hand after changing runners,
+# networks or credentials. The preflight tells an IP-access-list block (403) apart from missing or
+# rejected credentials, so a failed preview never has to be debugged from an auth error.
+name: runner-check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ["ubuntu-latest", "databricks-runner"]
+    runs-on: ${{ matrix.runner == 'databricks-runner' && (vars.DATABRICKS_RUNNER_LABEL || 'ubuntu-latest') || matrix.runner }}
+    timeout-minutes: 5
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_AUTH_TYPE: ${{ vars.DATABRICKS_AUTH_TYPE }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@v1.30.0
+      - name: Preflight
+        run: tools/preflight.sh

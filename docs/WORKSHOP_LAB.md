@@ -231,7 +231,7 @@ The workflows in `.github/workflows/` are the single definition of the pipeline.
 | :-- | :-- | :-- |
 | **A. Strict** (no hosted runners) | the org has not approved hosted runners, or you are offline from GitHub | `tools/ci_local.sh pr <n>` / `merge <n>` / `close <n>` replay the workflow steps locally with your CLI profile; PR comments go to `logs/gh/` (or GitHub with `REAL_GH=1`) |
 | **B. Agent-driven** | the agent works the feature and runs the pipeline itself | `/feature-start`, `/feature-preview`, `/feature-ship`; unattended: `scripts/agent_feature.sh <slug> <n> "<request>"` stops before the release |
-| **C. Fully automated** | GitHub Actions on hosted or self-hosted runners | push the repo; set `vars.DATABRICKS_HOST`, `vars.DATABRICKS_CLIENT_ID`, `vars.DATABRICKS_AUTH_TYPE=github-oidc` (or `oauth-m2m` + `secrets.DATABRICKS_CLIENT_SECRET`); add required reviewers to the `production` environment |
+| **C. Fully automated** | GitHub Actions: lint + unit on GitHub-hosted runners; Databricks jobs on `vars.DATABRICKS_RUNNER_LABEL` (a self-hosted runner where the workspace has an IP access list) | push the repo; set `vars.DATABRICKS_HOST`, `vars.DATABRICKS_CLIENT_ID`, `vars.DATABRICKS_AUTH_TYPE=github-oidc` (or `oauth-m2m` + `secrets.DATABRICKS_CLIENT_SECRET`); add required reviewers to the `production` environment |
 
 Setup details for Mode C are in `docs/CI_MODES.md`.
 
