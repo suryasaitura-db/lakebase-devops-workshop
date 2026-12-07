@@ -35,6 +35,26 @@ same workflow files locally.
 | 21 | Offline suites | **PASS**: pytest 51, vitest 50 | |
 | 22 | Code-only PR #3 (fix F9): preview → merge → release → cleanup | **PASS**: PR 261 s (new preview app, first start), comment "no schema changes"; release 79 s, nothing replayed | release log row 4 |
 
+## GitHub Actions (Mode C), December 7, 2026
+
+Repository `suryasaitura-db/lakebase-devops-workshop` (private). Lint and unit ran on GitHub-hosted runners. Jobs that
+call Databricks ran on a temporary self-hosted runner, `lbdw-mac` (macOS arm64, on a network the workspace allows),
+as my user through its CLI profile. No CI service principal existed, because creating one was not permitted in this
+session. The runner was deregistered and deleted afterwards.
+
+| Run | Trigger | Jobs | Result |
+| :-- | :-- | :-- | :-- |
+| merge.yml on `cc969ee` | first push of main | release on ubuntu-latest | failed as expected: no credentials on a hosted runner (no preflight yet in that commit) |
+| pr.yml, attempt 1 | PR #1 opened | lint, unit (hosted); preview (hosted) | lint/unit passed. Preview preflight: the hosted runner (egress 128.24.163.108) **reached** the workspace (unauthenticated probe 401); stopped at "no CI identity" |
+| pr.yml, attempts 2–3 | `DATABRICKS_RUNNER_LABEL=lbdw-mac` | preview on lbdw-mac | failed in `actions/setup-python` (F10) |
+| pr.yml | push `8035b36` | preview on lbdw-mac | failed at app start (F11); the failure comment was posted to the PR |
+| pr.yml | push `916a4e2` | lint, unit (hosted); preview (lbdw-mac) | **passed**: fork 8.6 s, migrate 10.7 s, diff 13.9 s, deploy 16.7 s, start 15.2 s, smoke passed, 12/12 live tests; real PR comment with the preview URL and schema diff |
+| merge.yml | merge of PR #1 (`ebf8400`) | release + cleanup on lbdw-mac | **passed**: code-only release (deploy 20 s, start 16 s, smoke passed); cleanup found nothing left |
+| cleanup.yml | PR #1 closed | cleanup on lbdw-mac | **passed**: preview app destroyed (5.6 s), branch `pr-1` deleted (2.2 s) |
+
+Not verified: whether the workspace IP access list blocks *authenticated* calls from GitHub-hosted runners, and the
+GitHub OIDC / OAuth M2M service-principal path.
+
 ## Found and fixed
 
 | # | Symptom | Cause | Fix | Guard |
@@ -47,6 +67,9 @@ same workflow files locally.
 | F6 | Cleanup job failed: JSON "Extra data" | `${VAR:-{...}}` in bash closes at the first `}` | build the default separately | |
 | F7 | `migrate.py lint` reported "0 findings" for a mistyped path | unknown paths were silently ignored | reject paths that are not migrations | unit test |
 | F9 | Production's Data Branch badged all five migrations "new on this branch" | on the root branch every migration was applied there | no badges on a branch without a parent | shipped as PR #3 |
+| F10 | `actions/setup-python` failed on the self-hosted macOS runner: `mkdir: /Users/runner: Permission denied` (AGENT_TOOLSDIRECTORY did not help) | its macOS installer writes to the hosted runners' path | self-hosted jobs build Python 3.12 with `uv venv --seed`; hosted jobs keep setup-python (`runner.environment`) | workflows |
+| F11 | Preview app start: "Must specify environment variable source using either value or valueFrom" | a PR checkout is a detached merge ref, so `${bundle.git.branch}` was empty | the git ref is a bundle variable passed by devloop | unit test |
+| F12 | The preflight claimed an unauthenticated probe would show an IP-list block | from a GitHub-hosted runner the probe answered 401 | the IP verdict is read from the authenticated call | `tools/preflight.sh` |
 | F8 | A stale host would follow a re-fork | `PGHOST` is injected at deploy time; a re-forked branch has a new host | the app resolves the host from the endpoint and drops pool + host on an outage | `app/db.py` (deployed; the re-fork case itself was not tested separately, since every push also redeploys) |
 
 ## Resources this session created (fe-vm-hls-amer)

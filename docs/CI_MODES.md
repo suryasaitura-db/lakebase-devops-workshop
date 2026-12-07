@@ -11,7 +11,7 @@ same artifacts: the PR branch, the preview app, the schema diff, the release log
 | Identity | your CLI profile (OAuth U2M) | your CLI profile (OAuth U2M) | a CI service principal: GitHub OIDC (no secret) or OAuth M2M |
 | Approval gate | you run `merge` | Claude Code permission prompt for the release command (not on the allow list) | GitHub environment `production` with required reviewers |
 | PR comment | `logs/gh/pr-<n>-comment.md` (`REAL_GH=1` posts it with `gh`) | same as A | posted by `gh pr comment` |
-| Status in this build | **run end to end** (PR #2: 3 pushes, merge, cleanup) | **run end to end** (Risk board feature) | workflows written, parsed and replayed through mode A. **Not yet run on GitHub runners**: EMU hosted runners are disabled |
+| Status in this build | **run end to end** (PR #2: 3 pushes, merge, cleanup) | **run end to end** (Risk board feature) | **run end to end on GitHub Actions** (PR #1 in the GitHub repo): lint + unit on hosted runners; preview, release and cleanup on a self-hosted macOS runner, authenticated through a CLI profile. The OIDC / M2M service-principal path is not yet exercised |
 
 ## Mode A — strict
 
