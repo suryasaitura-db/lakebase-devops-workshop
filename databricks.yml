@@ -78,6 +78,15 @@ targets:
           permissions:
             - group_name: users
               level: CAN_USE
+          # Same binding as resources/tracker.app.yml, but through the project resource so the
+          # first deploy creates the project before the app that points at it.
+          resources:
+            - name: lakebase
+              description: The Lakebase branch this deployment is bound to
+              postgres:
+                branch: ${resources.postgres_projects.tracker_db.name}/branches/${var.lakebase_branch}
+                database: ${resources.postgres_projects.tracker_db.name}/branches/${var.lakebase_branch}/databases/${var.lakebase_database_id}
+                permission: CAN_CONNECT_AND_CREATE
 
   # One state folder per preview id, so previews deploy and destroy independently.
   # devloop.py passes: --var preview_id=<id> lakebase_branch=<id> lakebase_endpoint=<ep>

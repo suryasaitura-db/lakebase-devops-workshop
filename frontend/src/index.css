@@ -1,0 +1,298 @@
+@import "tailwindcss";
+@custom-variant dark (&:is(.dark *));
+
+/* =============================================================================
+   Action Tracker design tokens (HSL triplets, referenced as hsl(var(--x))).
+   Dark is the default; `.light` on <html> swaps the surface tokens.
+   Primary = Databricks lava; teal = Lakebase / data accent.
+   ============================================================================= */
+:root,
+.dark {
+  --radius: 0.625rem;
+
+  /* Databricks brand accents */
+  --db-lava: 6 100% 57%;
+  --db-orange: 20 100% 60%;
+  --db-teal: 174 100% 39%;
+
+  --background: 222 24% 7%;
+  --foreground: 210 20% 97%;
+  --card: 222 22% 10%;
+  --card-foreground: 210 20% 97%;
+  --popover: 222 22% 12%;
+  --popover-foreground: 210 20% 97%;
+  --muted: 222 16% 15%;
+  --muted-foreground: 215 16% 72%; /* keep >= 70% L for contrast on dark surfaces */
+  --secondary: 222 16% 16%;
+  --secondary-foreground: 210 20% 97%;
+  --border: 222 15% 20%;
+  --input: 222 15% 24%;
+  --primary: var(--db-lava);
+  --primary-foreground: 0 0% 100%;
+  --ring: 20 100% 60%;
+  --accent-teal: var(--db-teal);
+
+  --success: 152 62% 48%;
+  --warning: 38 92% 56%;
+  --destructive: 0 78% 62%;
+  --info: 212 92% 66%;
+
+  /* status / chart series (validated with the dataviz palette checker, dark surface) */
+  --status-open: 212 80% 56%;
+  --status-progress: 36 88% 42%;
+  --status-blocked: 0 70% 52%;
+  --status-done: 160 70% 40%;
+
+  --sidebar: 222 26% 8%;
+  --sidebar-foreground: 210 18% 92%;
+  --sidebar-muted: 215 14% 70%;
+  --sidebar-border: 222 15% 16%;
+  --sidebar-accent: 222 18% 14%;
+  --sidebar-primary: var(--db-lava);
+
+  --glass-fill: rgba(255, 255, 255, 0.04);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --shadow-color: 222 40% 2%;
+}
+
+.light {
+  --db-teal: 174 100% 28%; /* darker teal so teal text stays readable on white */
+
+  --background: 220 20% 97%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --muted: 220 14% 93%;
+  --muted-foreground: 220 10% 36%;
+  --secondary: 220 14% 94%;
+  --secondary-foreground: 222 47% 11%;
+  --border: 220 13% 86%;
+  --input: 220 13% 80%;
+  --primary: 6 92% 50%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 6 92% 50%;
+
+  --success: 152 70% 30%;
+  --warning: 32 95% 38%;
+  --destructive: 0 72% 46%;
+  --info: 212 85% 42%;
+
+  --status-open: 212 85% 45%;
+  --status-progress: 32 95% 44%;
+  --status-blocked: 0 72% 48%;
+  --status-done: 152 70% 32%;
+
+  --sidebar: 0 0% 100%;
+  --sidebar-foreground: 222 40% 14%;
+  --sidebar-muted: 220 10% 38%;
+  --sidebar-border: 220 13% 88%;
+  --sidebar-accent: 220 14% 94%;
+  --sidebar-primary: 6 92% 50%;
+
+  --glass-fill: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(15, 23, 42, 0.1);
+  --shadow-color: 220 30% 60%;
+}
+
+/* Tailwind theme: colors map to the HSL tokens; type scale maps to --text-ui-* (progressive below). */
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-ring: hsl(var(--ring));
+  --color-success: hsl(var(--success));
+  --color-warning: hsl(var(--warning));
+  --color-destructive: hsl(var(--destructive));
+  --color-info: hsl(var(--info));
+  --color-teal: hsl(var(--db-teal));
+  --color-lava: hsl(var(--db-lava));
+  --color-orange: hsl(var(--db-orange));
+  --color-sidebar: hsl(var(--sidebar));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-muted: hsl(var(--sidebar-muted));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-ui-xs: var(--text-ui-xs-size);
+  --text-ui-sm: var(--text-ui-sm-size);
+  --text-ui-base: var(--text-ui-base-size);
+  --text-ui-md: var(--text-ui-md-size);
+  --text-ui-lg: var(--text-ui-lg-size);
+  --text-ui-xl: var(--text-ui-xl-size);
+  --text-ui-2xl: var(--text-ui-2xl-size);
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+}
+
+/* Progressive type scale. Base values are the laptop sizes; every token bumps together at
+   1600 / 1920 / 2560 px so the app stays proportional from a laptop to a 4K/5K display. */
+:root {
+  --font-size: 14px;
+  --text-ui-xs-size: 11px;
+  --text-ui-sm-size: 12px;
+  --text-ui-base-size: 13px;
+  --text-ui-md-size: 14px;
+  --text-ui-lg-size: 16px;
+  --text-ui-xl-size: 20px;
+  --text-ui-2xl-size: 26px;
+}
+@media (min-width: 1600px) {
+  :root {
+    --font-size: 15px;
+    --text-ui-xs-size: 11.5px;
+    --text-ui-sm-size: 12.75px;
+    --text-ui-base-size: 14px;
+    --text-ui-md-size: 15px;
+    --text-ui-lg-size: 17px;
+    --text-ui-xl-size: 21.5px;
+    --text-ui-2xl-size: 28px;
+  }
+}
+@media (min-width: 1920px) {
+  :root {
+    --font-size: 16px;
+    --text-ui-xs-size: 12.5px;
+    --text-ui-sm-size: 13.5px;
+    --text-ui-base-size: 15px;
+    --text-ui-md-size: 16px;
+    --text-ui-lg-size: 18.5px;
+    --text-ui-xl-size: 23px;
+    --text-ui-2xl-size: 30px;
+  }
+}
+@media (min-width: 2560px) {
+  :root {
+    --font-size: 18px;
+    --text-ui-xs-size: 14px;
+    --text-ui-sm-size: 15.5px;
+    --text-ui-base-size: 17px;
+    --text-ui-md-size: 18px;
+    --text-ui-lg-size: 21px;
+    --text-ui-xl-size: 26px;
+    --text-ui-2xl-size: 34px;
+  }
+}
+
+@layer base {
+  * {
+    border-color: hsl(var(--border));
+  }
+  html {
+    font-size: var(--font-size);
+    color-scheme: dark;
+  }
+  html.light {
+    color-scheme: light;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    overflow: hidden; /* single scroll container = <main> */
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: var(--font-sans);
+    font-size: var(--text-ui-base-size);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+  button,
+  select,
+  input,
+  textarea {
+    font: inherit;
+  }
+  select {
+    color-scheme: inherit;
+  }
+}
+
+/* Glassmorphism card surface (used by FlowDiagram nodes and hero cards). */
+@utility glass {
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* Ambient brand glow behind hero elements. */
+@utility hero-glow {
+  background:
+    radial-gradient(60% 120% at 0% 0%, hsl(var(--db-teal) / 0.16), transparent 60%),
+    radial-gradient(50% 120% at 100% 0%, hsl(var(--db-lava) / 0.14), transparent 60%);
+}
+
+/* Flowing dashed stroke used by FlowDiagram edges. */
+@keyframes dash-flow {
+  to {
+    stroke-dashoffset: -1000;
+  }
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 var(--pulse-color, hsl(var(--db-lava) / 0.55));
+  }
+  70% {
+    box-shadow: 0 0 0 10px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+/* Custom scrollbars on the main scroll container. */
+.scroll-area {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--border)) transparent;
+}
+.scroll-area::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.scroll-area::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

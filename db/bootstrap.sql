@@ -19,8 +19,10 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tracker_rw') THEN
     CREATE ROLE tracker_rw NOLOGIN;
   END IF;
-  IF NOT pg_has_role(current_user, 'tracker_owner', 'MEMBER') THEN
-    EXECUTE format('GRANT tracker_owner TO %I', current_user);
+  -- PostgreSQL 16+: the creator of a role gets an implicit membership WITH ADMIN but SET FALSE,
+  -- so "is a member" is already true while SET ROLE is still refused. Check the SET option.
+  IF NOT pg_has_role(current_user, 'tracker_owner', 'SET') THEN
+    EXECUTE format('GRANT tracker_owner TO %I WITH INHERIT TRUE, SET TRUE', current_user);
   END IF;
 END $$;
 
