@@ -39,7 +39,7 @@ env:
 
 jobs:
   release:
-    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    runs-on: ${{ vars.DATABRICKS_RUNNER_LABEL || 'ubuntu-latest' }}
     environment: production
     timeout-minutes: 40
     steps:
@@ -57,7 +57,7 @@ jobs:
 
   cleanup:
     needs: release
-    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    runs-on: ${{ vars.DATABRICKS_RUNNER_LABEL || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

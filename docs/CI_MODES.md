@@ -6,7 +6,7 @@ same artifacts: the PR branch, the preview app, the schema diff, the release log
 
 | | A. Strict | B. Agent-driven | C. Fully automated |
 | :-- | :-- | :-- | :-- |
-| Runner | your laptop or a jump host | Claude Code, in a terminal or headless | GitHub-hosted or self-hosted Actions runners |
+| Runner | your laptop or a jump host | Claude Code, in a terminal or headless | GitHub Actions: lint + unit on GitHub-hosted runners; jobs that call Databricks on `vars.DATABRICKS_RUNNER_LABEL` (default `ubuntu-latest`) |
 | Entry point | `tools/ci_local.sh pr\|merge\|close\|sweep <n>` | `/feature-start`, `/feature-preview`, `/feature-ship`, `scripts/agent_feature.sh` | `on: pull_request`, `on: push: main`, schedule |
 | Identity | your CLI profile (OAuth U2M) | your CLI profile (OAuth U2M) | a CI service principal: GitHub OIDC (no secret) or OAuth M2M |
 | Approval gate | you run `merge` | Claude Code permission prompt for the release command (not on the allow list) | GitHub environment `production` with required reviewers |
@@ -41,6 +41,13 @@ runs `/feature-ship <pr>`.
 
 ## Mode C — fully automated (GitHub Actions)
 
+**Network first.** A workspace with an IP access list blocks GitHub-hosted runners: their egress IPs are
+dynamic. `tools/preflight.sh`, the first step of every Databricks job, makes that obvious. An unauthenticated
+probe answers 403 "IP blocked" when the runner is not allow-listed, 401 when it is. Run the `runner-check`
+workflow by hand to probe both runner types. Where hosted runners are blocked, register a self-hosted runner
+on an allow-listed network and set `vars.DATABRICKS_RUNNER_LABEL` to its label. Lint and unit tests keep
+running on GitHub-hosted runners, because they never call Databricks.
+
 Not run in this build. These are the steps, in order:
 
 1. **A CI service principal.** `databricks service-principals create --display-name lbdw-ci`. Note its
@@ -71,7 +78,7 @@ Not run in this build. These are the steps, in order:
 
    After that, release only from CI.
 5. **Repository settings.** Set `vars.DATABRICKS_HOST`, `vars.DATABRICKS_CLIENT_ID`, `vars.DATABRICKS_AUTH_TYPE`,
-   optionally `vars.LAKEBASE_PROJECT` and `vars.RUNNER_LABEL`. Add an environment `production` with required
+   optionally `vars.LAKEBASE_PROJECT` and `vars.DATABRICKS_RUNNER_LABEL`. Add an environment `production` with required
    reviewers. Protect `main` and require the `pr / preview` check.
 6. **First run.** Open a PR that changes nothing: `pr.yml` should fork `pr-<n>`, deploy `lbdw-pr-<n>` and comment.
    Close it: `cleanup.yml` removes both.
