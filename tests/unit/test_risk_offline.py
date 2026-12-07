@@ -1,5 +1,9 @@
 """Risk board: the endpoint degrades instead of failing (written before the code)."""
-from tests.unit.test_api_offline import client
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_api_offline import client  # noqa: E402
 
 
 def test_risk_endpoint_never_500s_without_a_database():

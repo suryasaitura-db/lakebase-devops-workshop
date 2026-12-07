@@ -91,3 +91,10 @@ def test_no_personal_identifiers_in_shipped_code():
     hits = [f for f in tracked if (ROOT / f).is_file() and re.search(r"suryasai|@databricks\.com",
                                                                        (ROOT / f).read_text(errors="ignore"))]
     assert hits == []
+
+
+def test_app_folder_has_one_obvious_entry_point():
+    # Databricks Apps infers the start command on an app's very first deployment; with an
+    # app/__init__.py present it ran `python __init__.py` and the deployment crashed.
+    assert not (ROOT / "app" / "__init__.py").exists()
+    assert (ROOT / "app" / "app.py").exists()

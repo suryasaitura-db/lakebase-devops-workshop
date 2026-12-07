@@ -1,7 +1,7 @@
 """Risk board (feature/risk-board): live tests on the paired branch, written before the code."""
 import pytest
 
-from app import store
+import store
 
 pytestmark = pytest.mark.live
 WEIGHT_DAYS = {"critical": 3, "high": 7, "medium": 14, "low": 30}

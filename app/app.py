@@ -18,12 +18,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-try:  # running as a package (tests) or as a script (Databricks Apps: python app.py)
-    from . import store, synthetic
-    from .db import StoreDown, lakebase
-except ImportError:  # pragma: no cover
-    import store, synthetic  # type: ignore
-    from db import StoreDown, lakebase  # type: ignore
+# app/ is a flat folder (Databricks Apps runs `python app.py` from it); keep it free of __init__.py,
+# because the platform infers the start command on a brand-new app's first deployment.
+import store
+import synthetic
+from db import StoreDown, lakebase
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("tracker")
