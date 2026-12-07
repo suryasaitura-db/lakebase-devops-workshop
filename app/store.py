@@ -149,21 +149,3 @@ def releases(c) -> list[dict]:
 
 def _has_table(c, name: str) -> bool:
     return c.execute("SELECT to_regclass(%s) IS NOT NULL", (f"tracker.{name}",)).fetchone()[0]
-
-
-# ---------------------------------------------------------------- Risk board (V003+)
-def risk(c, limit: int = 25) -> dict:
-    """Per-owner risk and the most overdue open items. Needs V003 (due_date, priority,
-    v_owner_risk); on an older schema it reports available=False instead of failing."""
-    if not capabilities(c)["risk_board"]:
-        return {"available": False, "owners": [], "overdue": [], "totals": {}}
-    owners = _rows(c.execute("""SELECT owner, open, overdue, due_7d, blocked, risk_score
-                                FROM tracker.v_owner_risk ORDER BY risk_score DESC, overdue DESC, owner"""))
-    overdue = _rows(c.execute(f"""
-        SELECT {ACTION_COLS}, a.due_date, a.priority, current_date - a.due_date AS days_overdue
-        FROM tracker.action_item a JOIN tracker.meeting m ON m.id = a.meeting_id
-        WHERE a.status <> 'done' AND a.due_date < current_date
-        ORDER BY days_overdue DESC, a.id LIMIT %s""", (limit,)))
-    totals = {k: sum(o[k] for o in owners) for k in ("open", "overdue", "due_7d", "blocked")}
-    totals["owners_at_risk"] = sum(1 for o in owners if o["risk_score"] > 0)
-    return {"available": True, "owners": owners, "overdue": overdue, "totals": totals}

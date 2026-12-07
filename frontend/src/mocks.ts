@@ -480,8 +480,6 @@ export async function mockRequest<T>(method: string, rawPath: string, body?: unk
         return releases() as T;
       case "/api/links":
         return links() as T;
-      case "/api/risk":
-        return riskReport() as T;
     }
   }
 
@@ -532,39 +530,4 @@ export async function mockRequest<T>(method: string, rawPath: string, body?: unk
   }
 
   throw new ApiError(404, `No mock for ${method} ${path}`, path);
-}
-
-
-/* ----------------------------------------------------------------------------- risk (V003+) */
-const PRIORITY_DAYS = { critical: 3, high: 7, medium: 14, low: 30 } as const;
-const PRIORITY_WEIGHT = { critical: 8, high: 4, medium: 2, low: 1 } as const;
-
-function riskReport() {
-  if (mockControl.empty) return { ...sourced(), available: true, owners: [], overdue: [], totals: {} };
-  const today = Date.now();
-  const rows = store.actions.map((a, i) => {
-    const priority: keyof typeof PRIORITY_DAYS =
-      a.status === "blocked" ? "high" : (["low", "medium", "medium", "critical"] as const)[i % 4];
-    const due = new Date(Date.parse(a.created_at) + PRIORITY_DAYS[priority] * 86_400_000);
-    const days = Math.floor((today - due.getTime()) / 86_400_000);
-    return { ...a, priority, due_date: due.toISOString().slice(0, 10), days_overdue: days };
-  });
-  const open = rows.filter((r) => r.status !== "done");
-  const owners = [...new Set(rows.map((r) => r.owner))].map((owner) => {
-    const mine = open.filter((r) => r.owner === owner);
-    const overdue = mine.filter((r) => r.days_overdue > 0);
-    const blocked = rows.filter((r) => r.owner === owner && r.status === "blocked").length;
-    return {
-      owner, open: mine.length, overdue: overdue.length,
-      due_7d: mine.filter((r) => r.days_overdue <= 0 && r.days_overdue > -7).length, blocked,
-      risk_score: overdue.reduce((n, r) => n + PRIORITY_WEIGHT[r.priority], 0) + 3 * blocked,
-    };
-  }).sort((x, y) => y.risk_score - x.risk_score || y.overdue - x.overdue);
-  const overdue = open.filter((r) => r.days_overdue > 0).sort((x, y) => y.days_overdue - x.days_overdue).slice(0, 25);
-  const sum = (k: "open" | "overdue" | "due_7d" | "blocked") => owners.reduce((n, o) => n + o[k], 0);
-  return {
-    ...sourced(), available: true, owners, overdue,
-    totals: { open: sum("open"), overdue: sum("overdue"), due_7d: sum("due_7d"), blocked: sum("blocked"),
-              owners_at_risk: owners.filter((o) => o.risk_score > 0).length },
-  };
 }

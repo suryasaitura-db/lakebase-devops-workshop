@@ -1,5 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { CalendarDays, GitBranch, ListChecks, ShieldAlert, Workflow, type LucideIcon } from "lucide-react";
+import { CalendarDays, GitBranch, ListChecks, Workflow, type LucideIcon } from "lucide-react";
 
 // ONE array drives the sidebar AND the routes. To add a tab: add a page file under src/pages/ and one
 // entry here (see frontend/README.md → "How to add a tab").
@@ -27,7 +27,6 @@ export const NAV: NavItem[] = [
   { path: "/how-it-works", label: "How It Works", icon: Workflow, element: lazy(() => import("./pages/HowItWorks")) },
   { path: "/actions", label: "Actions", icon: ListChecks, element: lazy(() => import("./pages/Actions")) },
   { path: "/meetings", label: "Meetings", icon: CalendarDays, element: lazy(() => import("./pages/Meetings")) },
-  { path: "/risk", label: "Risk", icon: ShieldAlert, element: lazy(() => import("./pages/Risk")), capability: "risk_board" },
   { path: "/branch", label: "Data Branch", icon: GitBranch, element: lazy(() => import("./pages/DataBranch")) },
 ];
 
