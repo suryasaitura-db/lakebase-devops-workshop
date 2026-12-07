@@ -1,6 +1,4 @@
 import { screen, within } from "@testing-library/react";
-import { lazy } from "react";
-import { ShieldAlert } from "lucide-react";
 import { Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { PageFrame } from "./App";
@@ -10,19 +8,14 @@ import { NAV, type NavItem, visibleNav } from "./nav";
 import { renderWithProviders } from "./test/utils";
 
 // The workshop's agent adds exactly this kind of entry for the Risk tab.
-const RISK: NavItem = {
-  path: "/risk",
-  label: "Risk",
-  icon: ShieldAlert,
-  element: lazy(async () => ({ default: () => <div data-testid="risk-page">Risk board</div> })),
-  capability: "risk_board",
-};
-const ITEMS = [...NAV, RISK];
+// The real Risk entry (feature/risk-board) replaces the stand-in this file used before it existed.
+const RISK: NavItem = NAV.find((n) => n.path === "/risk")!;
+const ITEMS = NAV;
 
 describe("navigation (data-driven from NAV)", () => {
-  it("v1 sidebar order: How It Works first, then Actions, Meetings, Data Branch", () => {
-    expect(NAV.map((n) => n.label)).toEqual(["How It Works", "Actions", "Meetings", "Data Branch"]);
-    expect(NAV.every((n) => !n.capability)).toBe(true);
+  it("sidebar order: How It Works first; Risk is the only capability-gated tab", () => {
+    expect(NAV.map((n) => n.label)).toEqual(["How It Works", "Actions", "Meetings", "Risk", "Data Branch"]);
+    expect(NAV.filter((n) => n.capability).map((n) => [n.label, n.capability])).toEqual([["Risk", "risk_board"]]);
   });
 
   it("visibleNav hides a capability-gated entry unless the capability is exactly true", () => {
@@ -71,7 +64,8 @@ describe("navigation (data-driven from NAV)", () => {
       </Routes>,
       { route: "/risk" },
     );
-    expect(await screen.findByTestId("risk-page")).toHaveTextContent("Risk board");
+    // the real Risk page (lazy chunk) renders its KPI tiles from the mock risk report
+    expect(await screen.findAllByTestId("risk-kpi", {}, { timeout: 4000 })).toHaveLength(4);
     expect(screen.queryByTestId("capability-missing")).not.toBeInTheDocument();
   });
 });

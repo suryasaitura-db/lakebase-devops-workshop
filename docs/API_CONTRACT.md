@@ -134,8 +134,16 @@ Every merge to main that reached production. Newest first.
             "notes": "Risk board tab"}]}
 ```
 
-## Feature added by the agent in the lab (NOT in v1)
-`GET /api/risk` and a **Risk** tab, shown only when `meta.capabilities.risk_board` is true.
+## GET /api/risk?limit= (feature/risk-board, schema V003+)
+The **Risk** tab, shown only when `meta.capabilities.risk_board` is true. On a branch without the
+V003 schema it answers `available: false` (never an error).
+```json
+{"source": "lakebase", "available": true,
+ "owners": [{"owner": "Elena Rossi", "open": 31, "overdue": 25, "due_7d": 2, "blocked": 6, "risk_score": 100}],
+ "overdue": [{"id": 88, "meeting_id": 12, "meeting_title": "...", "title": "Share SLA breach summary", "owner": "Elena Rossi",
+              "status": "open", "due_date": "2026-09-11", "priority": "high", "days_overdue": 87, "...": "..."}],
+ "totals": {"open": 172, "overdue": 118, "due_7d": 17, "blocked": 29, "owners_at_risk": 10}}
+```
 
 ## GET /api/links
 "Where it runs" deep links for the How It Works page. Built server-side from env; never fails.

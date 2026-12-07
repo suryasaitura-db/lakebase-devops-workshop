@@ -88,3 +88,9 @@ def test_checksum_changes_when_file_changes(tmp_path):
     a = mig(tmp_path, "V001__a.sql", "SELECT 1;")
     b = mig(tmp_path, "V001__a.sql", "SELECT 2;")
     assert a.checksum != b.checksum and len(a.checksum) == 16
+
+
+def test_lint_refuses_unknown_paths_instead_of_passing(tmp_path):
+    # found while building the feature: a mis-split file list linted nothing and reported "0 findings"
+    with pytest.raises(SystemExit):
+        migrate.main(["lint", str(tmp_path / "V099__does_not_exist.sql")])

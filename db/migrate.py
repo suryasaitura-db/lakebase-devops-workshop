@@ -255,6 +255,9 @@ def main(argv=None) -> int:
 
     if args.cmd == "lint":
         wanted = {p.resolve() for p in args.files} if args.files else None
+        unknown = sorted(str(p) for p in (wanted or set()) - {m.path.resolve() for m in migrations})
+        if unknown:  # a typo must not turn the gate green
+            raise SystemExit(f"not migration files in {args.dir}: {', '.join(unknown)}")
         findings = [f for m in migrations if wanted is None or m.path.resolve() in wanted for f in lint(m)]
         for f in findings:
             log(f"{f['file']}: {f['rule']}: {f['why']}\n    {f['statement']}")

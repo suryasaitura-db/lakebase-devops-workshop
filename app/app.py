@@ -200,6 +200,13 @@ def branch():
     return read(real, fake)
 
 
+@app.get("/api/risk")
+def risk(limit: int = Query(25, ge=1, le=200)):
+    """Risk board (V003+). Read-only; hides itself on branches without the schema."""
+    return read(lambda c: store.risk(c, limit),
+                lambda: {"available": False, "owners": [], "overdue": [], "totals": {}})
+
+
 @app.get("/api/releases")
 def releases():
     return read(lambda c: {"items": store.releases(c)}, lambda: {"items": []})
