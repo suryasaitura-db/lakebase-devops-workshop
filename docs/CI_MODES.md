@@ -41,12 +41,13 @@ runs `/feature-ship <pr>`.
 
 ## Mode C — fully automated (GitHub Actions)
 
-**Network first.** A workspace with an IP access list blocks GitHub-hosted runners: their egress IPs are
-dynamic. `tools/preflight.sh`, the first step of every Databricks job, makes that obvious. An unauthenticated
-probe answers 403 "IP blocked" when the runner is not allow-listed, 401 when it is. Run the `runner-check`
-workflow by hand to probe both runner types. Where hosted runners are blocked, register a self-hosted runner
-on an allow-listed network and set `vars.DATABRICKS_RUNNER_LABEL` to its label. Lint and unit tests keep
-running on GitHub-hosted runners, because they never call Databricks.
+**Network first.** A workspace with an IP access list rejects authenticated calls from runners whose egress
+IP is not allow-listed, and GitHub-hosted runners have dynamic IPs. `tools/preflight.sh`, the first step of
+every Databricks job, says which failure you have: unreachable, no credentials, IP-blocked (read from the
+authenticated call; an unauthenticated probe answers 401 either way), or credentials rejected. Run the
+`runner-check` workflow by hand to probe both runner types. Where hosted runners are blocked, register a
+self-hosted runner on an allow-listed network and set `vars.DATABRICKS_RUNNER_LABEL` to its label. Lint and
+unit tests keep running on GitHub-hosted runners, because they never call Databricks.
 
 Not run in this build. These are the steps, in order:
 
