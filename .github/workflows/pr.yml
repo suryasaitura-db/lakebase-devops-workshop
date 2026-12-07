@@ -97,8 +97,8 @@ jobs:
       - uses: databricks/setup-cli@v1.30.0
       - name: Install dependencies
         run: pip install -q -r requirements-dev.txt
-      - name: Who am I (fails fast on broken auth)
-        run: databricks current-user me -o json | python -c "import json,sys; d=json.load(sys.stdin); print(d['userName'])"
+      - name: Preflight - can this runner reach and authenticate to the workspace?
+        run: tools/preflight.sh
       - name: Fork pr-N, migrate, diff, deploy the preview app, smoke test
         id: preview
         run: |

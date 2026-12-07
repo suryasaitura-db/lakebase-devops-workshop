@@ -43,6 +43,8 @@ jobs:
       - uses: databricks/setup-cli@v1.30.0
       - name: Install dependencies
         run: pip install -q -r requirements-dev.txt
+      - name: Preflight - can this runner reach and authenticate to the workspace?
+        run: tools/preflight.sh
       - name: Remove this PR's preview app and branch
         if: github.event_name == 'pull_request'
         run: python scripts/devloop.py preview-down --id "pr-${{ github.event.pull_request.number }}"
