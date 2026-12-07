@@ -94,8 +94,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
+        if: runner.environment == 'github-hosted'
         with:
           python-version: "3.12"
+      - name: Python 3.12 (self-hosted runner; setup-python's macOS installer insists on /Users/runner)
+        if: runner.environment == 'self-hosted'
+        run: |
+          uv venv -q --seed --python 3.12 "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - uses: databricks/setup-cli@v1.30.0
       - name: Install dependencies
         run: pip install -q -r requirements-dev.txt
